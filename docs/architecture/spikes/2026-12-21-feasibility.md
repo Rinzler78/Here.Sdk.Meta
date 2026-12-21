@@ -134,7 +134,8 @@ remain deferred.
 |---|---|
 | Console .NET 10.0.403 | Build and run, runtime 10.0.14 |
 | Console .NET 11.0.100-preview.2.26159.112 | Build and run, runtime 11.0.0 |
-| Multi-target portable library | netstandard2.0, net10.0, net11.0 all built with zero warnings/errors |
+| Multi-target portable library (preview and stable SDK) | netstandard2.0, net10.0, net11.0 all built with zero warnings/errors |
+| Console .NET 11.0.101 stable | Build and run, runtime 11.0.1 |
 | .NET 10.0.100 Android library | Built after restoring reference assets from nuget.org |
 | .NET 10.0.100 iOS library | Built after restoring reference assets from nuget.org |
 | .NET 10.0.100 Mac Catalyst library | Built after restoring reference assets from nuget.org |
@@ -144,8 +145,22 @@ public class targeting each platform and no HERE dependency. The portable
 canary used `<TargetFrameworks>netstandard2.0;net10.0;net11.0</TargetFrameworks>`
 with one public class. The installed .NET 10.0.100 workload set 10.0.101.1
 contains MAUI Android, iOS and Mac Catalyst. The .NET 10.0.403 and .NET 11
-preview SDKs list no installed workloads; stable modern application compatibility
-remains unproved. The host has Xamarin.Android 13.2.2.0, Xamarin.iOS 16.4.0.23,
+preview SDKs list no installed workloads. The official SDK 11.0.101 released
+December 8, 2026 was downloaded to an isolated temporary directory using the
+release metadata and verified by SHA-512 before extraction. It also lists no
+installed workloads; portable compilation and execution succeed as shown above.
+[Microsoft SDK download](https://dotnet.microsoft.com/en-us/download/dotnet/11.0).
+
+Stable .NET 11 iOS and Mac Catalyst require Xcode 27.2 or newer for the initial
+release and macOS 26.6 or newer. This host is macOS 15.8.1 and Xcode 26.3.
+[Apple workload release notes](https://github.com/dotnet/macios/wiki/.NET-11-release-notes).
+The stable Android workload defaults to API 37; the host has SDK platforms
+30, 33, 34, 35 and 36, and JDK 22, 17, 11 and 8. Provision API 37 and a
+supported JDK 21 or 25 before testing the Android app.
+[Android release notes](https://github.com/dotnet/android/releases).
+Use the .NET 10 fallback on the current Apple host until a compatible execution
+host is available; .NET 11 remains the desired target and the modern portable
+library target. The host has Xamarin.Android 13.2.2.0, Xamarin.iOS 16.4.0.23,
 Mono MSBuild 16.10.1 and Xcode 15.4 alongside Xcode 26.3. The Xamarin.iOS
 synthetic link evidence is recorded under P.2. Windows, actual MAUI applications,
 simulator/device launch and compatibility with separately pinned HERE releases
