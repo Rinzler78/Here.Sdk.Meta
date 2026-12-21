@@ -1,8 +1,8 @@
 # Here.Sdk.Meta
 
 The orchestration cockpit of the `Here.Sdk.*` ecosystem — a .NET wrapper family
-around the HERE SDK 4.x, built as a demonstration of .NET craft across four
-generations of the platform, from Xamarin to .NET 10.
+around the HERE SDK 4.x, built as a demonstration of .NET craft across generations of the platform, from Xamarin to .NET 11, subject to
+compatibility validation.
 
 This repository publishes no package. It holds the ecosystem-level specification,
 the realisation order, and the five obligations that make a cockpit something other
@@ -10,16 +10,19 @@ than documentation.
 
 ## What the ecosystem is
 
-Nineteen repositories publishing twenty-nine packages, demonstrated by thirty-one
-applications. One canonical journey — search an address, compute a route, follow it
-with guided navigation — replayed at thirty-one altitudes, from a raw binding
-projection to a MAUI application with a provider selector.
+The initial scope comprises eighteen repositories, twenty-six packages and
+twenty-nine demonstration applications. The conditional guidance extension brings
+the target to nineteen repositories, twenty-eight packages and thirty demonstrations.
+One canonical journey — search an address, calculate a route, display it and show
+instructions — is demonstrated according to each layer’s capabilities.
 
 Three native columns stand alone and reference nothing but their own binding:
-Android, iOS, and the HERE Maps API for JavaScript. Standardisation is an adaptation
-layer placed **above** them, exposing a single multi-targeted façade. Guided
-navigation reaches all five targets: the native SDK where it exists, a REST guidance
-engine everywhere else.
+Android, iOS, and the HERE Maps API for JavaScript. The binding projects integrate
+the existing HERE SDK Explore; the wrappers own native lifecycle and idiomatic C#
+interfaces. Standardisation is an adaptation layer above them, exposing a single
+multi-targeted façade and a shared functional rendering contract. Simulated C#
+guidance is deferred pending a feasibility spike. Public demonstrations use synthetic
+data where possible and visitor-provided credentials for real HERE interactions.
 
 Two generations coexist deliberately. The Xamarin chain is frozen, operated on a
 self-hosted runner with a pinned Xcode, and treated as a subject of demonstration
@@ -28,14 +31,15 @@ specification says so and explains why.
 
 ## The five obligations of the cockpit
 
-1. **The release cascade** — topological, wave by wave, waiting for each package to
-   become restorable before opening the next wave's bump pull requests.
+1. **The release cascade** — Meta periodically reconciles NuGet and GitHub, opening
+   bump pull requests only when their dependencies are restorable. Independent
+   branches continue when another branch is blocked.
 2. **Nightly integration from sources** — the whole graph built with each repository
    against the others' `develop`, which is the only mechanism that catches an API
    break before it reaches nuget.org. No repository's own pipeline can see it.
 3. **The aggregated board and the demonstration gallery.**
 4. **The ecosystem audit** — one nightly job checking catalogue containment,
-   demonstration coverage, task-box truth, ADR integrity, harness drift, and version
+   demonstration coverage, issue-status evidence, ADR integrity, harness drift, and version
    literals that escaped into specifications.
 5. **Ecosystem-level decision records**, including the one that argues the
    poly-repository choice. Without it, a cockpit reads as a cure for a self-inflicted
@@ -44,6 +48,7 @@ specification says so and explains why.
 ## Layout
 
     openspec/changes/   the specification, as OpenSpec change proposals
+    docs/architecture/decision-records/  accepted ecosystem decisions
     docs/runbooks/      procedures carried out outside any tree — forge settings,
                         registry policies — written down the first time they are done
     repos/              every repository of the ecosystem, as a git submodule
@@ -61,9 +66,13 @@ reproduces it.
 
 ## Status
 
-Phase 0 of `001-ecosystem-foundation` is complete: the previous attempt was
-archived and deleted, and this repository was re-founded on the change that
-justifies it. Phase 1 is in progress — the toolkit exists, the templates do not.
+Phase 0 of `001-ecosystem-foundation` is complete. The toolkit and templates exist;
+their latest implemented build changes still require publication and deferred
+acceptance checks. The foundation plan is being split into independently deliverable
+changes, with GitHub Issues and Projects tracking progress after migration. The
+initial binding is the first consumer of the minimum conforming toolchain. Early
+spikes investigate native SDK acquisition, lightweight NuGet integration and Swift
+interop before the binding architecture is finalized.
 
 Read `openspec/changes/001-ecosystem-foundation/proposal.md` for what is being built
 and why, and `design.md` for the reasoning behind the decisions, including the
@@ -74,5 +83,5 @@ alternatives that were rejected and what each of them would have cost.
 MIT.
 
 Not affiliated with, endorsed by, or supported by HERE Technologies. Consumers must
-obtain their own HERE credentials and comply with HERE's Developer Agreement
+obtain their own HERE credentials and comply with the applicable HERE Platform Terms
 independently.

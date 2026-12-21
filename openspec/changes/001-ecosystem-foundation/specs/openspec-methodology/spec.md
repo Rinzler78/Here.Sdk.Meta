@@ -4,16 +4,16 @@
 
 ### Requirement: The issue is the unit of work, the proposal is the specification
 
-Work SHALL enter through an issue and SHALL be specified by an OpenSpec change. The
+Work SHALL enter through a GitHub issue. Behavioural changes SHALL cite a durable capability requirement or an accepted OpenSpec delta. The
 issue says *what is wanted and why now*; the change says *what the system will be
 required to do*. Neither replaces the other.
 
 An issue SHALL NOT reach `ready-for-agent` unless the behaviour it changes is
-covered by an accepted change, or it is a `chore` or `docs` item that alters no
-requirement.
+covered by a living capability requirement or an accepted change, or it is a
+`chore` or `docs` item that alters no requirement.
 
 #### Scenario: a behavioural issue without a proposal is held
-- **GIVEN** an issue labelled `feat` with no linked OpenSpec change
+- **GIVEN** an issue labelled `feat` that introduces behaviour without an existing requirement or linked OpenSpec change
 - **WHEN** `ready-for-agent` is applied
 - **THEN** the triage workflow removes the label and asks for the proposal
 
@@ -29,17 +29,21 @@ belongs to that repository.
 - **WHEN** it is opened
 - **THEN** it lives in that repository's `openspec/changes/`, not in `Meta`
 
-### Requirement: A change is a directory with four parts
+### Requirement: A change records durable specification decisions
 
-A change SHALL be a directory `openspec/changes/<nnn>-<slug>/` containing:
+Each bounded behavioural change SHALL be a directory `openspec/changes/<nnn>-<slug>/` containing:
 
 - `proposal.md` — why, what changes, and the impact, including whether it is destructive.
 - `design.md` — the reasoning that settled each decision, and the alternatives
   rejected with their motive. Recording only the conclusion loses what a later
   reader needs most.
-- `tasks.md` — checkboxes in execution order.
+- `tasks.md` — links to GitHub issues covering the work and its dependencies, where useful.
 - `specs/<capability>/spec.md` — the deltas, using `## ADDED`, `## MODIFIED` and
   `## REMOVED Requirements`.
+
+Large initiatives SHALL be split into independently deliverable changes.
+Routine implementation steps SHALL live in issues and reports of status in
+GitHub Projects.
 
 Every requirement SHALL use SHALL or MUST and SHALL carry at least one scenario in
 `GIVEN / WHEN / THEN` form. A requirement without a scenario is an intention, not a
@@ -50,29 +54,29 @@ specification.
 - **WHEN** `openspec validate --changes --strict` runs in CI
 - **THEN** it fails and the pull request is blocked
 
-### Requirement: Task boxes reflect reality
+### Requirement: GitHub holds the authoritative work state
 
-The checkboxes of `tasks.md` SHALL be ticked as the work completes, in the same
-pull request that performs it. A proposal whose boxes contradict the state of the
-repository SHALL be reported by the **ecosystem audit**.
+GitHub Issues SHALL represent individual work items, with explicit linked
+dependencies and acceptance criteria. GitHub Projects SHALL aggregate and order
+the work. Specification files SHALL hold durable behaviour and links to the
+work items; a second manually maintained status ledger SHALL NOT be required.
+The ecosystem audit SHALL report closed issues whose acceptance evidence is
+missing and specification changes whose linked work is inconsistent with their
+implementation.
 
-This requirement exists because the previous attempt carried a proposal that was
-three-fifths done with none of its five boxes ticked, which made every status
-report worthless.
-
-#### Scenario: an unticked completed task is caught
-- **GIVEN** a change whose tasks are implemented and merged
-- **WHEN** the ecosystem audit compares the boxes against the merged pull requests
-- **THEN** it reports the divergence as an issue in the owning repository
+#### Scenario: completed work is visible in the project
+- **GIVEN** a work item linked to the pull request implementing its acceptance criteria
+- **WHEN** the work is accepted and merged
+- **THEN** its issue status and aggregate project reflect completion
 
 ### Requirement: Accepted deltas are promoted and archived
 
-When a change is fully implemented, its deltas SHALL be promoted into
+When all linked work for a change is accepted, its deltas SHALL be promoted into
 `openspec/specs/<capability>/spec.md` and the change directory SHALL be moved to
-`openspec/changes/archive/`. A change SHALL NOT remain open with all its tasks done.
+`openspec/changes/archive/`. A change SHALL NOT remain open once its linked work is accepted and its capability requirements have been promoted.
 
 #### Scenario: a finished change does not linger
-- **GIVEN** a change whose tasks are all ticked and merged
+- **GIVEN** a change whose linked issues are accepted and merged
 - **WHEN** the ecosystem audit runs
 - **THEN** it reports the change as awaiting promotion and archival
 

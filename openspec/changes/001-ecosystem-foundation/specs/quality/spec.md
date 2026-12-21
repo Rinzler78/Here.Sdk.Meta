@@ -16,8 +16,8 @@ cannot satisfy:
 | `Here.Sdk.Build` | Ships a props/targets package declaring the domain's layer vocabulary and non-affiliation fragment. Its verification is that a project violating either cannot build, exercised by a scratch consumer. |
 | `Rinzler78.Toolkit` | Ships a props/targets package and a `dotnet new` template pack, neither of which produces an assembly with a public API. Its verification is that it regenerates its own harness byte-identically, and that the repositories import it and behave identically in IDE and CI. |
 
-Every other gate — analysers, warnings as errors, English, pre-commit, linear
-history, specification validation — SHALL apply to **all** repositories, these two
+Every other gate — analysers, warnings as errors, English, pre-commit, Git Flow,
+specification validation — SHALL apply to **all** repositories, these three
 included. Exemption is from the gates that require an assembly, and from nothing
 else.
 
@@ -57,8 +57,10 @@ value; a project SHALL NOT be forced to declare `OutOfScope` because one of its
 frameworks predates trimming. `Rinzler78.Build` SHALL apply the contract through
 `$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net6.0'))`.
 
-Native bindings SHALL NOT be marked trimmable: their JNI and Objective-C projections
-are reflection-driven, and marking them would invite complacent suppressions.
+Native bindings SHALL NOT be marked trimmable unless the upstream projection and
+the actual supported target prove it safe; unsupported optimization settings
+SHALL NOT be forced. Applications and libraries SHALL use only stable,
+supported optimization features verified by the target's canary and gates.
 
 #### Scenario: an integrator is warned rather than crashed
 - **GIVEN** an application enabling `PublishTrimmed`
@@ -99,8 +101,8 @@ the trimming contract, and each project SHALL declare one:
 
 | Value | Floor | Applies to |
 |---|---|---|
-| `Enforced` | 90 % lines, 90 % branches | portable libraries, adapters, presentation |
-| `Reduced` | a floor declared in the project, justified by an ADR | wrappers, whose surface is largely delegation |
+| `Enforced` | 90 % lines, 90 % branches | portable libraries, portable adapter and presentation behavior |
+| `Reduced` | a floor declared in the project, justified by an ADR | wrappers and platform glue, whose surface is largely delegation |
 | `Exempt` | none | binding projections, whose code is generated or reflective and cannot be meaningfully covered |
 
 A `Reduced` floor SHALL be enforced exactly as an `Enforced` one, at the value the
@@ -111,11 +113,12 @@ exemption removes the coverage floor and the diff-coverage gate, and nothing els
 Mutation testing does not apply to it either — a projection produces surviving
 mutants with no meaning — so its guarantee comes from the binding's API-coverage
 test, which reflects over the bound assembly and fails when a public upstream type
-is not projected. A project declaring
+is not projected or covered by a justified exclusion. A project declaring
 `Reduced` or `Exempt` without an ADR SHALL fail the build, naming through a project
-property the ADR file that argues it. A project that ships no package is excepted — a
-test project, which the templates declare `Exempt` by construction, a trimming
-application, a demonstration: it has no surface to cover. A `Reduced` floor
+property the ADR file that argues it. Test projects, trimming applications and demonstration hosts are exempt by
+construction. Internal portable libraries containing shipped wrapper or component
+behaviour SHALL remain subject to the applicable coverage and mutation gates,
+including when they are packaged through another project. A `Reduced` floor
 SHALL NOT be lowered without a new ADR superseding the previous one.
 
 Without this mechanism a uniform 90 % floor is unreachable on the binding
@@ -128,7 +131,13 @@ rest of the suite.
 Diff coverage SHALL be enforced at 95 % or above on `Enforced` and `Reduced`
 projects: new untested code is refused without punishing trivial existing code. It
 SHALL NOT apply to `Exempt` projects, where a large generated diff could never reach
-it.
+it. Coverage SHALL measure executable behaviour using deterministic exclusions for
+generated code and members that consist solely of behaviourless declarations or
+compiler-generated auto-properties. Members that validate, transform, branch or
+invoke collaborators SHALL remain included. The same exclusions SHALL be applied
+to the project and diff calculations, with a scenario proving that changed
+behaviour cannot disappear from the denominator. A diff with no coverable lines
+or branches SHALL be reported as not applicable.
 
 #### Scenario: a trivial record does not demand a test
 - **GIVEN** a value object with only auto-properties
@@ -137,53 +146,62 @@ it.
 
 ### Requirement: Mutation score is the quality signal
 
-Stryker SHALL run on the diff for every pull request and in full nightly on the
-portable libraries, with the score published as a badge.
+Stryker SHALL run on the diff for feature pull requests and in full after merges
+into `develop` and during promotions on the portable libraries, with the score published as a badge.
 
-Thresholds SHALL be: **break below 70 %**, target 85 %. The diff score SHALL NOT
-regress below the current full-run score of the project being modified.
+The diff SHALL break below **70 %** of evaluated mutants; the target is 85 %
+for both diff and full project scores. Full scores SHALL be compared with previous full
+scores of the same project and reported with their mutant counts. A diff with no
+evaluated mutants SHALL be reported as not applicable.
 
 It SHALL NOT run on the binding packages, whose projections would produce surviving
 mutants with no meaning.
 
-The nightly full run SHALL record each project's score and the badge on an orphan
+Each full integration run on `develop` SHALL record each project's score and the badge on an orphan
 `badges` branch of the repository, written without a pull request since no
-integration branch ever merges it; the pull-request run SHALL read that branch as the
-floor of the diff score. An origin that cannot be reached SHALL be an error, never a
-first run, and a repository with no published score has no floor.
+integration branch ever merges it. The recorded full score is the baseline for
+comparison with subsequent full runs.
 
-#### Scenario: a patch that lowers the score is refused
+#### Scenario: the changed behaviour is measured independently
 - **GIVEN** a project whose last full-run score is 90 %
-- **WHEN** a pull request changes it and its diff scores 85 %
-- **THEN** the pull request fails although 85 % is above the break threshold
+- **WHEN** a pull request changes it and its diff scores 69 %
+- **THEN** the pull request fails the fixed 70 % threshold
+- **AND** a later full run reports the project score against the last full run
 
 #### Scenario: a test that traverses without verifying is caught
-- **GIVEN** a test that calls a method and asserts nothing meaningful
+- **GIVEN** a changed method whose only evaluated mutant survives a test without meaningful assertions
 - **WHEN** Stryker mutates that method
-- **THEN** the mutant survives and the pull request fails the threshold
+- **THEN** the diff score is zero and the pull request fails the threshold
 
 ### Requirement: Bindings are guaranteed by an API-coverage test
 
-Coverage and mutation do not apply to a projection, so a binding's guarantee SHALL
-come from a different mechanism: a test that **reflects over the bound native
-assembly** and fails when a public upstream type or member is not projected into C#.
+Coverage and mutation do not apply to a mechanically generated projection, so
+the binding's guarantee SHALL come from exhaustive API-coverage verification
+against the licensed HERE Explore artifact or its authoritative public interop
+metadata. The native artifact SHALL be acquired separately through the approved
+process; distribution in NuGet is conditional on the licensing and feasibility
+pilots P.1 and P.2.
 
-The test SHALL carry an explicit, justified exclusion list — upstream members
-deliberately not projected — and an unlisted omission SHALL fail the build. Adding
-an entry SHALL require a justification naming why the member is out of scope.
-
-This is what makes the pinned-version upgrade of `sdk-updates` safe: a new upstream
-release that adds public surface fails the test until the projection catches up.
+The verification SHALL enumerate all exposed upstream types and members within
+the licensed Explore surface, and compare them to the C# projection. It SHALL
+carry an explicit, justified exclusion list for upstream members that cannot or
+should not be projected; omissions without justification SHALL fail the check.
+The binding SHALL achieve this verification before stable publication.
+An upstream SDK update SHALL run the same comparison against the newly acquired
+artifact. The authored wrapper's internal portable logic SHALL instead be
+covered by ordinary unit tests under its coverage contract.
 
 #### Scenario: an unprojected upstream type fails the build
-- **GIVEN** the HERE Android AAR exposing a public class absent from the projection
-- **WHEN** the API-coverage test runs
+
+- **GIVEN** an Explore artifact exposing a public class absent from the projection
+- **WHEN** the API-coverage check runs
 - **THEN** it fails, naming the type, unless the exclusion list justifies it
 
 #### Scenario: an upstream upgrade surfaces its own gaps
-- **GIVEN** a proposal raising the pinned AAR version
-- **WHEN** CI runs the API-coverage test against the new artefact
-- **THEN** every newly added public type is reported as unprojected
+
+- **GIVEN** a proposal raising the pinned native SDK version
+- **WHEN** CI runs API-coverage verification against the new artifact
+- **THEN** every unprojected public type or member is reported
 
 ### Requirement: Every repository carries a README, and a check keeps it true
 
@@ -223,15 +241,15 @@ from the page on GitHub.
 
 ### Requirement: The public API is documented and the documentation is built
 
-Every public type and member SHALL carry XML documentation. `CS1591` SHALL be an
+Every authored public type and member SHALL carry XML documentation. Projection
+documentation SHALL preserve upstream meaning and coverage where available. `CS1591` SHALL be an
 error on all library projects, so an undocumented public member cannot merge.
 
 Every repository publishing a package **with an API surface** SHALL build a DocFX
-site from its XML documentation and publish it to GitHub Pages on release —
-sixteen sites. `Meta` publishes no package, and `Rinzler78.Toolkit` ships a
+site from its XML documentation and publish it to GitHub Pages on release. `Meta` publishes no package, and `Rinzler78.Toolkit` ships a
 props/targets package and a template pack, neither of which has an API surface to
-document; both SHALL carry a written `README.md` instead. `Meta` SHALL link the
-sixteen sites from its gallery.
+document; `Here.Sdk.Build` also has no API surface. All three SHALL carry a written
+`README.md` instead. `Meta` SHALL link the published sites from its gallery.
 
 #### Scenario: an undocumented public member blocks the merge
 - **GIVEN** a new public method with no XML documentation comment

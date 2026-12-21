@@ -56,41 +56,27 @@ the integrator and unpredictable across environments.
 - **WHEN** it is scanned for credential-shaped constants
 - **THEN** none is found, and the packaging check fails the build if one appears
 
-### Requirement: Shipped applications store credentials honestly
+### Requirement: Public demonstrations use visitor-provided credentials
 
-A distributed mobile binary cannot keep a secret: HERE states that credentials are
-embedded in the binary and that binaries are trivially decompiled. The specification
-SHALL NOT pretend otherwise.
+No public demonstration or released application SHALL contain or fall back to the
+owner's HERE credentials. Upper-layer samples SHALL start with fake data by default;
+real provider mode SHALL request the visitor's own credentials and explain the
+required entitlement. Binding and wrapper samples that cannot work without a real
+provider SHALL offer a clear credential-entry screen and avoid failing at launch.
 
-The demonstration applications SHALL therefore:
+A native application SHALL configure credentials programmatically, never hardcode
+them in `AndroidManifest.xml` or `Info.plist`. If a user chooses to persist their own
+credentials, the native application SHALL use platform secure storage. Locally,
+contributors may supply their own credentials through untracked configuration or
+environment variables as appropriate; no build SHALL embed these values in a
+redistributed artifact. The README SHALL describe provisioning an eligible Explore
+credential and the absence of the owner's credential in public distributions.
 
-- set credentials **programmatically** at start-up, never hardcoded in
-  `AndroidManifest.xml` or `Info.plist`, so the value is injected at build time from
-  a CI secret rather than committed;
-- cache them in **`SecureStorage`** — Android Keystore, iOS Keychain — after first
-  provisioning, rather than keeping them in plain application state;
-- use credentials **bound to their own bundle identifier**, never shared between two
-  applications, since HERE issues them per bundle. That binding, together with quota
-  alerting, is the real protection — not concealment;
-- state in their `README.md` that the embedded credential is a demonstration
-  credential, bound and quota-limited, and that a production integrator supplies
-  their own.
-
-`dotnet user-secrets` SHALL NOT be relied upon on Android or iOS: it is a
-development-time mechanism with no runtime presence on those platforms. Locally,
-mobile demonstrations SHALL read an untracked local file that the build injects, and
-the desktop, server and web demonstrations SHALL use user secrets or environment
-variables.
-
-#### Scenario: no credential is committed in a platform manifest
-- **GIVEN** the Android and iOS demonstration projects
-- **WHEN** `AndroidManifest.xml` and `Info.plist` are scanned
-- **THEN** no `access_key_id`, `access_key_secret` or API key literal is present
-
-#### Scenario: a demonstration key is useless in another application
-- **GIVEN** the credential extracted from a published demonstration binary
-- **WHEN** it is used from an application with a different bundle identifier
-- **THEN** HERE refuses it, because credentials are issued per bundle
+#### Scenario: a published native application starts without an owner credential
+- **GIVEN** a visitor installs a released native demonstration
+- **WHEN** they launch it without configuring HERE access
+- **THEN** it shows fake mode or an explicit credential-entry screen
+- **AND** no owner credential is present in the binary or used on the network
 
 ### Requirement: Signing material is a secret with its own lifecycle
 
@@ -121,32 +107,34 @@ the dedicated account required by `toolchain` exists partly for that reason.
 - **WHEN** the scheduled check runs
 - **THEN** it opens an issue in `Meta` naming the profile and its expiry date
 
-### Requirement: Public web demonstrations use a separate domain-restricted key
+### Requirement: Public web demonstrations isolate each visitor's credentials
 
-A WebAssembly demonstration published to GitHub Pages ships its key to every
-visitor's browser; no secret mechanism can prevent that. The answer is not to hide
-the key but to use one that is **designed to be public**.
+Static WebAssembly demonstrations SHALL publish no owner key to GitHub Pages.
+A visitor choosing real mode SHALL supply a HERE API key permitted for the site's
+origin, and SHALL be informed that browser-side credentials are visible to their
+own browser. Upper-layer fake mode SHALL require no account or credential.
 
-A distinct HERE API key SHALL be provisioned for the public web demonstrations,
-**whitelisted on the HERE Developer Portal to the Pages domain only**, so that a
-request from any other origin is ignored. It SHALL be referred to as
-`HERE_JS_DEMO_APIKEY`, SHALL be injected at publication time, and SHALL NEVER be the
-key used by server-side demonstrations or by integration tests.
+`Rest` and `Blazor` Server SHALL run on the shared public server specified in
+`demonstration`; `Navigation` joins only if the P.3 technical and entitlement spike
+succeeds. The server SHALL use each visitor's credential exclusively for their own
+session, prevent cross-session reuse and avoid logging, exposing or persisting
+credentials. It SHALL NOT offer the owner's credential as a fallback. The README
+SHALL explain these boundaries and how visitors provision suitable credentials.
 
-Server-side demonstrations — `Core`, `Rest`, `Navigation`, Blazor Server — SHALL
-keep their credentials server-side and SHALL NOT expose them to the browser. That
-constraint is the reason those demonstrations are hosted rather than static, and
-their `README.md` SHALL say so.
+A publication check SHALL fail if any owner credential occurs in a publicly
+released artifact, including Pages payloads and server distributions.
 
-The two-key rule SHALL be verified: a check SHALL fail the publication if the
-server-side key appears in any artefact destined for Pages.
+#### Scenario: a visitor runs a static sample without credentials
+- **GIVEN** a Pages demonstration with fake mode
+- **WHEN** a visitor opens it without configuring a key
+- **THEN** the fake journey works and no real HERE request is sent
 
-#### Scenario: the public key is useless off its domain
-- **GIVEN** the WASM demonstration published to Pages, with its key visible in the payload
-- **WHEN** the key is replayed from another origin
-- **THEN** HERE refuses the request, because the domain is not whitelisted
+#### Scenario: two visitors' real modes are isolated
+- **GIVEN** two simultaneous server sessions with different visitor credentials
+- **WHEN** they invoke the real provider
+- **THEN** each request uses its own session's credential and neither is exposed in logs or browser responses
 
-#### Scenario: the server key never reaches a static artefact
-- **GIVEN** a publication to GitHub Pages
-- **WHEN** the artefact is scanned before upload
-- **THEN** the presence of the server-side key fails the publication
+#### Scenario: a release contains an owner credential
+- **GIVEN** a release artifact contains an owner credential
+- **WHEN** the publication check inspects it
+- **THEN** publication fails

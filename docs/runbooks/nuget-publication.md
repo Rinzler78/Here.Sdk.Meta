@@ -11,6 +11,11 @@ exchange returns, valid for one hour, held in the publishing job's environment f
 duration of that job and never written anywhere. Each step below closes a specific way in
 which that could go wrong; none of them is optional.
 
+All numbered steps and settings below record the existing Toolkit workflow. The
+approved target workflow replaces its conflicting branch, visibility and promotion
+settings after the migration pilot. Use the historical steps only for the existing
+Toolkit until that migration is validated.
+
 ## What the template already provides
 
 A repository generated from `Rinzler78.Templates` arrives with:
@@ -54,6 +59,30 @@ git push origin develop:master
 This is the one direct push the flow allows, and `release-flow` names it: it creates a
 branch rather than changing one, before any promotion can exist. From then on `master`
 moves only through pull requests from `develop` or a `hotfix/` branch, merged with a merge commit.
+
+## Approved target workflow (migration pending)
+
+The existing Toolkit settings and the release history below describe the current
+implementation. The foundation plan now calls for a free GitHub organization, a
+protected Meta workflow using GitHub App workload federation, and a Git Flow
+release branch. Validate the new workflow and its permissions in a scratch
+repository before changing existing repository ownership or release policies.
+
+- Features squash into `develop`; `release/*` and `hotfix/*` use merge commits into
+  `master` and back into the appropriate integration branches. `develop` must allow
+  those merge commits, so its linear-history rule is replaced by source-aware merge
+  policy enforcement. The signed tag still belongs to `master`.
+- Private repositories may be prepared without publishing. Make each public and
+  verify its protections before its first alpha release.
+- The NuGet policy binds the repository and owner IDs. After transfer, re-register
+  or verify each scope against the organization owner and the repository ID, and
+  confirm trusted publishing in an isolated canary before a real package release.
+- Meta polls NuGet and reconciles dependency changes using a short-lived GitHub App
+  installation token obtained through OIDC. Consumers regenerate their lockfiles.
+  Verify the automated checks, Copilot review billing, and recovery from partial
+  publication in the canary before enabling production propagation.
+
+The GitHub policy source is [workload federation for GitHub Apps](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/workload-federation-in-github-apps).
 
 ## Step 3 — forge settings
 

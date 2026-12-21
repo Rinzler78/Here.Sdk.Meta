@@ -2,7 +2,7 @@
 
 ## Areas
 
-- `openspec/changes/`: the specification, one change per proposal, with `proposal.md`, `design.md`, `tasks.md` and per-capability `specs/`.
+- `openspec/changes/`: bounded change proposals with per-capability specifications and necessary design and implementation notes. GitHub Issues and Projects own backlog status after migration.
 - `docs/runbooks/`: procedures carried out outside any tree, such as forge settings and registry policies.
 - `repos/`: every ecosystem repository as a git submodule, tracking `develop`.
 - `.worktrees/`: one worktree per feature branch, ignored by git.

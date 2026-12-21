@@ -12,7 +12,9 @@
 
 | Path | Holds |
 | --- | --- |
-| `openspec/changes/` | specifications, design and tasks, the only record of task state |
+| `openspec/changes/` | durable specifications, design and transitional task evidence |
+| GitHub Issues and Projects | target backlog and roadmap, authoritative after migration |
+| `docs/architecture/decision-records/` | accepted ecosystem ADRs |
 | `docs/runbooks/` | procedures carried out outside any tree |
 
 ## Learn more

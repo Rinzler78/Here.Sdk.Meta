@@ -48,8 +48,9 @@
 
 ## Memory Management
 
-- Project memory lives in `aidd_docs/`; specifications and tasks live in `openspec/`.
+- Project memory lives in `aidd_docs/`; durable specifications live in `openspec/`. GitHub Issues and Projects become the authoritative backlog and roadmap after the migration described in the foundation plan. The project-specific Git Flow and quality contracts govern this ecosystem, including the accepted merge-back procedure for release and hotfix branches.
 - Read only task-relevant context and linked memory files; complete required reads.
+- Accepted ecosystem ADRs live in `docs/architecture/decision-records/`. Read relevant decisions before changing the corresponding requirements.
 
 <!-- aidd_project_memory:start -->
 

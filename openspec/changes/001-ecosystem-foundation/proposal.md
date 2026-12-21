@@ -1,6 +1,6 @@
 # 001 — Ecosystem foundation
 
-- **Status:** draft
+- **Status:** draft (scope revised by accepted ADRs on 2026-12-21)
 - **Date:** 2026-09-12
 - **Author:** @rinzler78
 - **Scope:** ecosystem-wide (all repositories)
@@ -27,17 +27,23 @@ serve them is market proof.
 
 ## What changes
 
-- **19 repositories, 29 packages, 31 demonstration applications.** Applications
-  outnumber packages because a package with several project systems — MAUI's four
-  heads, Xamarin.Forms' two — is demonstrated once per head.
+- **Initial scope: 18 repositories, 26 packages, 29 demonstration applications.**
+  Conditional simulated guidance adds one repository, two packages and one demonstration
+  after its spike, yielding a target of **19 repositories, 28 packages and 30 demonstrations**.
 - A generic engineering toolkit — `Rinzler78.Templates` and `Rinzler78.Build` —
   extracted from the ecosystem and published on its own, with no mention of HERE.
 - An eight-layer architecture in which a native wrapper references **only its own
   binding**, and standardisation is an adaptation layer placed above it, exposing a
-  single multi-targeted façade.
-- Guided navigation available on **all five targets**: the native SDK where it
-  exists, a REST guidance engine everywhere else. Only offline maps, HERE
-  positioning and lane guidance remain native-exclusive.
+  single multi-targeted façade in its own repository, separate from the adapters.
+- HERE SDK **Explore only** within included Base Plan usage. First demonstrate
+  search, routing, map display and maneuver instructions on the applicable targets.
+  Simulated C# guidance follows a separate feasibility and permitted-use spike.
+  Paid Navigate capabilities and the standalone `Core` repository leave the scope.
+- Bind the licensed native SDK exhaustively before stable publication and integrate
+  its binaries independently of lightweight NuGet packages, subject to the early
+  acquisition and Swift interoperability spikes. Target .NET 10/11 libraries,
+  .NET 11 modern applications after compatibility verification, and the final usable
+  Xamarin toolchain with independently pinned HERE artifacts.
 - Six presentation idioms driven by one neutral engine, each justified by an ADR in
   its own repository.
 - A frozen Xamarin toolchain operated on a self-hosted runner, treated as a subject
@@ -51,16 +57,28 @@ serve them is market proof.
 - **Two orders, not one.** Construction builds the native columns first and extracts
   the contracts from them; publication is strictly topological. Prerelease versions
   close the loop during extraction.
-- **Sequential.** Repositories go public one at a time, in dependency order, only
-  when conforming, and **nothing is published in stable form before the abstraction
-  is extracted**.
+- **Incremental.** Each repository becomes public before its first conforming alpha
+  release. Stable domain releases wait until the abstraction is extracted. The
+  minimum toolchain precedes the first real binding; remaining cockpit capabilities
+  follow independently when their prerequisites are available. GitHub Issues and
+  Projects track work while bounded OpenSpec changes maintain durable requirements.
 - **Neither Xamarin head can reach a public store.** Apple has required Xcode 16
   since 24 April 2025 and Google Play target API 36 since 31 August 2026; both
   exceed what the frozen chain produces. Both ship as signed release artifacts, with
   the cause dated in their `README.md`.
-- **Prerequisite, not an afterthought.** One HERE credential set per demonstration
-  bundle identifier, a domain-restricted key for the public web pages, and the
-  Android and Apple signing material, all provisioned before the publication phase.
+- **Autonomous orchestration.** An organization-owned GitHub App uses workload
+  federation from a protected Meta workflow to reconcile NuGet and propagate
+  dependencies without a permanent application key. Validate this capability in a
+  pilot before transferring repositories or changing publication policies.
+- **Public demonstration access.** Synthetic data is the default where the layer
+  supports it. Native integration uses visitor-provided authorized HERE credentials,
+  as do optional real providers in other demos. Test-only credentials and signing
+  material are provisioned separately. No owner-funded public API calls.
+
+## Accepted decisions
+
+See the [ecosystem ADRs](../../../docs/architecture/decision-records/) for the
+engineering, release, architecture, toolchain, presentation and distribution decisions.
 
 ## Affected capabilities
 
