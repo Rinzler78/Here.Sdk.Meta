@@ -1,24 +1,8 @@
 # Backlog
 
-- Tool: OpenSpec change files in the repository, edited through pull requests.
-- Authority: `tasks.md` of each change is the only record of task state. The owner decides priority.
-- Planning: tasks are grouped in numbered phases inside a change.
-- Relations: a task cites the task numbers it depends on, such as `1.6a`.
-- Estimation: none.
-- Ordering: phase order, then task number, in `tasks.md`.
-- Definition of Done: the task box is ticked, true to the repository state, in the same pull request as the work.
-
-## Representation
-
-| Artifact | Tool | Native representation |
-| --- | --- | --- |
-| Change proposal | OpenSpec | `openspec/changes/<id>/proposal.md` |
-| Task | OpenSpec | a checkbox line in `tasks.md` |
-| Capability spec | OpenSpec | `openspec/changes/<id>/specs/<capability>/spec.md` |
-
-## Workflow
-
-| Status | Meaning |
-| --- | --- |
-| `[ ]` | Not done. |
-| `[x]` | Done and true to the repository. |
+- Tool: GitHub Issues for work status and GitHub Projects for the ecosystem roadmap.
+- Specification: durable capability contracts in bounded OpenSpec changes; architecture decisions live in ADRs.
+- Planning: issues and sub-issues are independently deliverable, cite dependencies, and link their specification and pull requests.
+- Definition of Done: acceptance evidence is attached to the issue and the linked pull request is merged. Implementation and deferred acceptance checks are separate issues.
+- Priority: the owner decides; the minimum conforming toolkit precedes the first binding, then additional work proceeds by dependency.
+- Migration pending: `openspec/changes/001-ecosystem-foundation/tasks.md` preserves existing task identities, completion evidence and the transition plan until the corresponding issues and project are created and reconciled. Afterwards GitHub Issues is authoritative for status.

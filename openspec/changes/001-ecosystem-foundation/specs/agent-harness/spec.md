@@ -63,9 +63,9 @@ leaving Codex with no entry point at all.
 points SHALL refer to it. It SHALL state the delivery loop an agent follows without
 asking — local review of code, tests and documentation alike, the forge's review,
 every finding fixed or refuted with evidence and reviewed again, and a pull request
-green only when no finding is open, no merge conflict exists and the required checks
+green only when no finding is open, no merge conflict exists and the applicable required checks
 pass — the release procedure from the version proposal to the indexed package, which a repository publishing nothing, such as `Here.Sdk.Meta`, reads as not applicable, and
-the exhaustive list of points where an agent stops and asks: a release tag not
+the points where an agent stops and asks: a release tag not
 approved, anything on the package registry account, a decision contradicting a
 written rule, and a lazy mechanism. A rule that lived only in an agent's session
 memory was a rule the next agent did not have.
@@ -88,9 +88,8 @@ memory was a rule the next agent did not have.
 
 - **`PreToolUse`** — refusing edits when `master` or `develop` is checked out, and
   running the credential detector before any write. The pattern SHALL name the
-  branches this flow actually produces: there is no `release/*` branch and no bot
-  branch — a release is a tag — and a deny rule naming a branch the flow never
-  creates is precisely the dead rule this requirement forbids.
+  branches this flow actually produces, including the integration branches and
+  the feature, release and hotfix branches defined in `release-flow`.
 - **`PostToolUse`** — running the formatter on written files.
 - **`Stop`** — printing the pre-pull-request gate: tests run, coverage met,
   specification validated.
@@ -166,9 +165,9 @@ belongs to, in its own header, so that one list serves every runner:
 
 | Gate | What it runs | Why there |
 |---|---|---|
-| `pre-commit` | the fast offline checks, and only the tests the staged change can reach | a commit is part of the loop and SHALL cost seconds |
-| `pre-push` | the whole unit suite, the vulnerability and freshness scans, the build contracts | the branch is leaving the machine |
-| `pre-merge-commit` | the integration checks and the coverage figure | two histories are becoming one, which is not a loop |
+| `pre-commit` | changed-file checks and tests reachable from the staged change; vulnerability and dependency freshness when dependency inputs change | a commit is part of the loop and SHALL be green |
+| `pre-push` | differential build and test checks from the branch base | the branch is leaving the machine |
+| `pre-merge-commit` | differential checks on the proposed merge, including affected projects and dependents | integration checks before the merge |
 
 The inventory SHALL be discovered from `scripts/hooks/`, never enumerated a second
 time in a configuration file or a workflow. A check that declares no stage, or an
@@ -176,8 +175,11 @@ unsupported one, SHALL be refused rather than skipped, and the whole directory S
 be validated whatever stage was requested, so that a silent check cannot hide behind
 a stage filter. A stage with no check SHALL say so.
 
-Continuous integration SHALL run every stage, so that nothing depends on a developer
-having pushed rather than committed.
+CI SHALL enforce the same checks against the pull-request diff independent of
+local hooks, run the full integration grid after every merge into `develop`,
+and run the full promotion grid before a release or hotfix merges into
+`master`, as defined in `release-flow`. Full scans include unchanged dependency
+inputs; differential scans cover changed inputs.
 
 #### Scenario: a repository-specific check needs no configuration change
 - **GIVEN** a repository adding a check that only it needs

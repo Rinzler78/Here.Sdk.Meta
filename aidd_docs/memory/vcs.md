@@ -2,13 +2,13 @@
 
 ## Platform
 
-- Platform: GitHub, repository `Rinzler78/Here.Sdk.Meta`. Agents use `gh`.
+- Platform: GitHub, currently `Rinzler78/Here.Sdk.Meta`; approved target is a free organization, with migration pending. Use `gh`.
 
 ## Branches
 
-- `master` receives promotions only and carries (pre-)releases. `develop` is where work lands.
+- `master` receives release and hotfix merges and carries (pre-)releases. `develop` is where feature work lands.
 - Work happens on `feature/<kebab-slug>` cut from `develop`, in `.worktrees/<kebab-slug>/`. A branch is never reused.
-- Hotfixes branch from `master`, then merge back into `develop`.
+- `release/*` branches start from `develop` and merge into `master` and back into `develop`. `hotfix/*` starts from `master` and merges back into the integration lineage. Features squash; releases and hotfixes use merge commits, all through pull requests.
 
 ## Commits
 

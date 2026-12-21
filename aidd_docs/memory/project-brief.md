@@ -16,9 +16,9 @@
 
 1. Search an address.
 2. Compute a route.
-3. Follow it with guided navigation.
+3. Display the route and its instructions where the layer supports them.
 
-The same journey is replayed in every demonstration application, from a raw binding to a MAUI application.
+The initial 29 demonstrations cover their applicable steps. A simulated guidance spike may add a thirtieth demonstration.
 
 ## Domain language
 
@@ -28,24 +28,25 @@ The same journey is replayed in every demonstration application, from a raw bind
 | Native column | A platform stack (Android, iOS, JavaScript) that references only its own binding. |
 | Façade | The single multi-targeted adaptation layer placed above the native columns. |
 | Cascade | Topological, wave-by-wave release across repositories. |
-| Demonstration | An application replaying the canonical journey at one layer. |
+| Demonstration | An application proving the applicable stages of the canonical journey. |
 
 ## Key features
 
 | Feature | Entry |
 | --- | --- |
 | Ecosystem specification | `openspec/changes/001-ecosystem-foundation/proposal.md` |
-| Realisation order and task state | `openspec/changes/001-ecosystem-foundation/tasks.md` |
+| Realisation plan | `openspec/changes/001-ecosystem-foundation/tasks.md` until migration to GitHub Issues and Projects |
 | Publication procedure | `docs/runbooks/nuget-publication.md` |
 
 ## Business rules
 
 - Every arbitration is settled by what the choice proves to a client, never by what is most modern.
-- Nothing is published in stable form before the abstraction is extracted from the natives.
-- A native wrapper references only its own binding.
+- Domain stable publication waits for extraction; conforming alpha releases come from public repositories.
+- Bindings integrate the existing Explore SDK; wrappers own resource lifecycle and idiomatic C# while depending only on their binding inside the ecosystem.
 - The cockpit never owns another repository's decision.
 
 ## Out of scope
 
 - Publishing any package from this repository.
+- Paid Navigate, offline maps, HERE-specific positioning, and owner-funded public calls.
 - Replacing the HERE SDK or solving a mapping need.

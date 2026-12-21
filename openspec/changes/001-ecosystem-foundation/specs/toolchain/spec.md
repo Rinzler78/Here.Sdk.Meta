@@ -5,8 +5,10 @@
 ### Requirement: Four blocking checks per language, each at the gate it belongs to
 
 `pre-commit` SHALL be installed natively in every repository, and SHALL run four
-blocking checks for each language present, over the **whole tree** — tests, scripts,
-configuration and documentation included. Each check SHALL run at the gate its cost
+blocking checks for each language present, including tests, scripts, configuration
+and documentation. Local and pre-merge checks are differential: lint and spelling
+cover modified files, and dependency checks run when their inputs change. The full
+grid runs after integration and before promotion. Each check SHALL run at the gate its cost
 belongs to: a check that queries the network belongs to the push, because a commit
 that waits on an advisory database is a commit a developer learns to avoid. Blocking
 is about there being no way past the check, not about which gate holds it.
@@ -30,14 +32,14 @@ detection, never by disabling it.
 
 #### Scenario: a vulnerable transitive dependency stops the push
 - **GIVEN** a transitive package with a published advisory
-- **WHEN** the developer pushes
+- **WHEN** the developer pushes a change to dependency inputs
 - **THEN** the scan fails, naming the package, the advisory and the path to it, and no
   instruction to bypass it is offered
 
 #### Scenario: the same checks run in CI, at every gate
 - **GIVEN** a commit pushed without hooks installed
 - **WHEN** CI runs
-- **THEN** it executes the identical set across **every** gate, and fails identically —
+- **THEN** it executes the identical applicable set across **every** gate, and fails identically —
   a job that ran only the commit-stage hooks would let the network checks through
 
 ### Requirement: Uniform script facade, one verb per action
@@ -91,7 +93,7 @@ assemblies-only fast deployment on Android — `AndroidFastDeploymentType=Assemb
 on Xamarin.Android, where the property exists, and the SDK's own fast deployment on
 .NET for Android, which removed that property in .NET 9.
 
-Release SHALL enable everything the project can enable — R8 shrinking and profiled
+Release SHALL enable stable optimisations proven to work on its exact pinned toolchain — R8 shrinking and profiled
 AOT on Android, AOT (the device default) and LLVM on iOS, WASM AOT and compression (Brotli) on Blazor,
 ReadyToRun or Native AOT on server demonstrations, deterministic build, SourceLink,
 symbol packages, and warnings as errors on every project — samples included, per
@@ -129,7 +131,7 @@ choice, never its current version. Concrete versions SHALL live in
 `Directory.Packages.props` and the lock files, where Renovate maintains them.
 
 Writing a current version into a requirement would make every routine dependency
-bump an OpenSpec change, and would put the specification in direct conflict with the
+bump an edit to the durable OpenSpec requirements, and would put the specification in direct conflict with the
 dependency-freshness gate that requires those bumps to land unattended. A
 specification that has to be edited to stay true is a specification that will stop
 being true.
@@ -162,7 +164,14 @@ the audit exempts them.
 No GitHub-hosted runner carries Xcode 15 after 2 November 2026, and
 `Component.Xamarin` was removed from the Windows Server 2025 image. The Xamarin
 target frameworks SHALL therefore build on a self-hosted runner with Xcode 15.4
-pinned.
+pinned. The frozen Android toolchain SHALL use final Xamarin.Android 13.2.2,
+compile API 33 and target API 34 only if the compatibility canary proves that
+combination works; Xamarin.iOS SHALL use its final release compatible with
+Xcode 15 and the pinned legacy HERE SDK. Xamarin.Forms SHALL use 5.0.0.2612.
+These freezes SHALL be recorded in the manifests and their acceptance evidence
+in the relevant ADR. The modern .NET 11 application toolchain SHALL be adopted
+only once the compatibility canary establishes the required SDK, workloads
+and binding/native linking paths.
 
 Four conditions SHALL hold, without which this reads as neglect rather than
 stewardship:
@@ -192,7 +201,7 @@ host stays available as a fallback — Apple's licence permits two virtual machi
 per host — but SHALL NOT be adopted while a hosted image does the work.
 
 #### Scenario: the modern heads never touch the frozen machine
-- **GIVEN** a pull request building a `net10.0-ios` head
+- **GIVEN** a pull request building a `net11.0-ios` head
 - **WHEN** the workflow selects its runner
 - **THEN** it runs on a GitHub-hosted macOS image
 - **AND** the self-hosted runner is not solicited

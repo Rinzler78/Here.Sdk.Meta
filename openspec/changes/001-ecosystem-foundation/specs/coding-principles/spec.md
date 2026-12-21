@@ -2,43 +2,33 @@
 
 ## ADDED Requirements
 
-### Requirement: These principles apply where the surface is ours to design
+### Requirement: The standards apply to authored API surfaces
 
-`ecosystem-architecture` requires the binding and wrapper layers to speak the
-projected HERE types, in the idiom of their platform. Those types are dictated
-upstream: HERE's native APIs take bare `double` coordinates and deliver results
-through listeners and callbacks rather than `Task`.
+The binding projects SHALL faithfully project the native HERE Explore SDK into
+C# interop, including upstream types, primitive arguments, listeners and
+callbacks. Generated or mechanically projected signatures SHALL preserve upstream
+semantics. The binding adapter glue authored in this ecosystem remains subject
+to the applicable dependency, analysis, English, testing and safety rules.
 
-Every principle below that constrains **the shape of a public surface** —
-value objects over primitives, complete cancellable asynchrony, segregated
-interfaces — SHALL therefore apply to the layers that own their surface:
-`Common`, `Abstractions` and above, including `Standard`, `Rest`, `Navigation`,
-`Presentation`, `Blazor`, `Forms` and `Maui`.
+The wrappers `Android`, `iOS` and `Js` own their C# surface and SHALL apply these
+principles to authored APIs, including idiomatic asynchrony, lifecycle management,
+domain values and appropriate interface boundaries. They SHALL preserve access to
+the native objects for consumers who need platform-specific control.
+Higher layers SHALL apply the same authored-surface standards. Wrappers SHALL
+isolate portable behavioural logic in an internal project that can be unit tested
+without a platform workload or device.
 
-`Bindings.*` and the wrappers `Android`, `iOS` and `Js` SHALL be exempt from those
-three, and from nothing else. Faithfulness to the projected API is their purpose;
-imposing our shape on them would make them a second abstraction layer and destroy
-the reason they are standalone products.
+#### Scenario: a binding preserves a projected primitive
 
-Every other principle — the dependency rule, constructor injection, analysers,
-structured logging, English, test-first development, no lazy mechanism — SHALL apply
-to **every** package without exception.
-
-#### Scenario: a wrapper may expose a projected primitive
 - **GIVEN** the HERE Android SDK exposing `GeoCoordinates(double, double)`
-- **WHEN** `Here.Sdk.Android` projects it
-- **THEN** the bare doubles are accepted, and the value-object rule does not fail the build
+- **WHEN** the binding projects it
+- **THEN** the upstream signature is preserved
 
-#### Scenario: an adapter may not
-- **GIVEN** `Standard.Android` translating that call to the contract
-- **WHEN** it exposes a public method taking a bare `double` latitude
-- **THEN** the build fails, because this layer owns its surface, naming the member
+#### Scenario: a wrapper owns the adaptation
 
-The check reads the compiled assembly's metadata, not the source: a bare `double` is
-refused anywhere in the signature of a public or protected member of a public type —
-a parameter, a return type, a property, a field, an event, also in a tuple, an array or
-a generic argument. A layer declares that it owns its surface, and names the types or
-namespaces allowed to take one.
+- **GIVEN** the same native coordinate operation
+- **WHEN** an authored wrapper exposes that operation
+- **THEN** its API represents coordinate semantics and offers deliberate native access
 
 ### Requirement: Clean Architecture, with the dependency rule enforced executably
 
@@ -61,21 +51,27 @@ assemblies included, as well as against its declared packages.
 - **WHEN** `./scripts/build.sh` runs
 - **THEN** the architecture check runs as part of it, not as a separate optional step
 
-### Requirement: Dependencies are injected through constructors only
+### Requirement: Collaborators are injected at composition boundaries
 
-Every collaborator SHALL be received through the constructor and held behind an
-interface. Singletons, static mutable state and the service locator pattern SHALL
-NOT be used.
+Service collaborators SHALL be received through constructors. Interfaces SHALL
+be used at architectural boundaries or where substitution is justified;
+internal concrete collaborators are permitted. Globally accessible static
+singletons, global mutable state and service locators SHALL NOT be used.
+A DI-managed singleton lifetime is permitted when appropriate to the service's
+lifecycle and documented ownership.
 
-Each package SHALL expose exactly one registration extension —
-`AddHereSdk…(this IServiceCollection, …)` — as its composition entry point.
+Each package supplying services SHALL expose exactly one registration extension
+— `AddHereSdk…(this IServiceCollection, …)` — as its composition entry point.
+Packages supplying only types, contracts or bindings need not depend on DI.
 
-#### Scenario: no static mutable state
-- **GIVEN** the analyser set applied by `Rinzler78.Build`
-- **WHEN** a static mutable field is introduced in a library
-- **THEN** the build fails
+#### Scenario: no global static singleton
 
-#### Scenario: a consumer can substitute any collaborator
+- **GIVEN** a library introducing a publicly accessible static mutable service instance
+- **WHEN** its architecture checks run
+- **THEN** the violation fails the build
+
+#### Scenario: a consumer can substitute a provider
+
 - **GIVEN** a consumer that registers `Abstractions.Testing` instead of a provider
 - **WHEN** the application runs
 - **THEN** every dependency resolves and no HERE credential is required
@@ -85,9 +81,8 @@ Each package SHALL expose exactly one registration extension —
 `Rinzler78.Build` SHALL enable the .NET analysers, the code-style analysers and
 `TreatWarningsAsErrors` on every project — **libraries and demonstration
 applications alike**. A sample shipped with warnings undermines exactly what the
-sample exists to demonstrate. Interfaces SHALL be segregated by
-capability rather than aggregated per platform — the split between `Abstractions`,
-`.Navigation` and `.Offline` being the ecosystem-level application of that rule.
+sample exists to demonstrate. Interfaces SHALL be segregated by capability when they define a justified boundary;
+internal concrete types SHALL remain concrete unless substitution is needed.
 
 #### Scenario: a warning cannot be ignored
 - **GIVEN** a library project
@@ -96,10 +91,20 @@ capability rather than aggregated per platform — the split between `Abstractio
 
 ### Requirement: Value objects carry their invariants
 
-Domain values — coordinates, distances, durations, bearings, identifiers — SHALL be
-represented by types that validate at construction and are immutable thereafter.
-Primitive obsession SHALL be avoided: no public API SHALL accept a bare `double`
-where a coordinate or a distance is meant.
+Domain quantities with semantics, units or invariants — coordinates, distances,
+durations, bearings and domain identifiers — SHALL be represented by types that
+validate at construction and are immutable thereafter. Authored public APIs SHALL
+use those types when accepting or producing such values. Primitive technical
+values without domain semantics remain valid. Enforcement SHALL target the domain
+semantics of authored API signatures, including nested types; it SHALL NOT ban
+all primitive types or all `double` signatures. The native projection exception
+remains explicit.
+
+#### Scenario: a technical primitive is allowed
+
+- **GIVEN** an authored technical API using a primitive without domain semantics
+- **WHEN** its public surface is checked
+- **THEN** the primitive is allowed without a fabricated value object
 
 #### Scenario: an invalid coordinate cannot be constructed
 - **GIVEN** a latitude of 91 degrees
@@ -108,8 +113,11 @@ where a coordinate or a distance is meant.
 
 ### Requirement: Asynchrony is complete and cancellable
 
-Every operation performing input or output SHALL be asynchronous, SHALL accept a
-`CancellationToken`, and SHALL honour it. `async void` SHALL NOT be used outside
+Authored APIs for potentially blocking input or output SHALL expose asynchronous
+operations and support `CancellationToken` where the underlying operation permits
+cancellation. Native synchronous lifecycle and UI operations may remain synchronous.
+Where the SDK cannot cancel work already in progress, the API SHALL document its
+cancellation semantics. `async void` SHALL NOT be used outside
 event handlers. Blocking on asynchronous work — `.Result`, `.Wait()`,
 `GetAwaiter().GetResult()` — SHALL NOT appear in library code.
 
@@ -134,41 +142,40 @@ logged at any level.
 
 Source code, identifiers, comments, XML documentation, commit messages, pull request
 descriptions, issues, ADRs and specifications SHALL be written in English (en-US).
-`cspell` with `language: en` SHALL run as a blocking pre-commit hook over the whole
-tree — tests, scripts, configuration and documentation included.
+`cspell` with `language: en` SHALL run as a blocking pre-commit hook over changed files, including tests, scripts,
+configuration and documentation. Full-tree spelling SHALL run in the full
+integration grid.
 
 #### Scenario: a French comment is refused
 - **GIVEN** a comment written in French
 - **WHEN** the developer commits
 - **THEN** the spelling hook fails and the commit is refused
 
-### Requirement: Test-driven development, with the order visible in history
+### Requirement: Test-driven development and counterfactual verification
 
-Every feature and every bug fix SHALL be developed test-first. The failing test and
-the implementation that makes it pass SHALL be distinguishable in the **pull
-request's commit list**, which is where the order survives.
+Every feature and every bug fix SHALL be developed test-first. Every committed
+revision SHALL pass its applicable checks.
 
-`release-flow` requires a linear history on `develop`, so feature merges are squashed
-and intermediate commits do not reach `develop`, nor `master`, which receives only
-promotions of `develop` and hotfixes. Verification
-SHALL therefore run on the pull request's own commits, before the squash, and its
-verdict SHALL be recorded as a status check — the check outliving the commits it
-inspected.
+CI SHALL verify behavioural changes in feature and bug-fix pull requests by
+running the added or modified tests on the proposed implementation and on a
+temporary reconstruction of the base with those tests and their required test
+fixtures. The tests SHALL pass with the implementation and at least one SHALL
+fail for the intended missing or incorrect behaviour without it. A failure
+caused solely by compilation, setup or infrastructure SHALL NOT count as proof.
+For a new public API, a base-compatible surface probe SHALL establish the missing
+member and candidate tests SHALL exercise its behavior.
+The result verifies the regression or feature test's sensitivity; it SHALL NOT
+claim to prove the historical order in which the implementation was written.
 
-A bug fix SHALL be accompanied by a regression test that fails without the fix.
+#### Scenario: a feature test detects the missing behaviour
+- **GIVEN** a feature pull request with green commits and a test exercising the new behaviour
+- **WHEN** CI runs the test against the proposed implementation and the reconstructed base
+- **THEN** it passes against the proposal and fails for the expected behaviour against the base
 
-#### Scenario: the test-first order is verified before the squash
-- **GIVEN** a pull request labelled `feat` or `fix`
-- **WHEN** the check walks its commit list
-- **THEN** at least one commit adds a failing test before any commit that changes
-  production source
-- **AND** the verdict is posted as a status check that survives the squash merge
-
-#### Scenario: a fix without a regression test is refused
-- **GIVEN** a pull request labelled `fix`
-- **WHEN** the check reverts only the non-test files of the diff and runs the tests
-  added or modified by that pull request
-- **THEN** at least one of them fails; otherwise the pull request is blocked
+#### Scenario: a fix without an effective regression test is refused
+- **GIVEN** a bug-fix pull request
+- **WHEN** its changed tests pass both with and without the fix
+- **THEN** CI refuses the pull request
 
 ### Requirement: No lazy mechanism without a diagnosis and an explicit decision
 

@@ -6,11 +6,11 @@
 
 | Event | What runs |
 |---|---|
-| Push on `feature/*` | Debug and Release build without costly AOT, unit tests, lint, coverage, trim analysis, `openspec validate --strict` |
-| Pull request to `develop` | the above, plus integration tests, domain reviewers, `pack` without publication |
-| Pull request to `master` | the above, plus full AOT, UI and end-to-end tests, measured sizes posted on the pull request |
-| Tag `v*` pushed on `master` | the release workflow: the tag check, the tree verified again, packages and applications published with all optimisations enabled, then the GitHub release created |
-| Nightly, from `Meta` | the integration job — building the graph from sources with full AOT — and the ecosystem audit |
+| Feature pull request to `develop` | differential format, spelling, build and tests of changed projects and dependents, diff coverage and mutation, trim analysis, integration checks, dependency scans when dependency inputs change, specification validation, domain review and pack without publication |
+| After a merge into `develop` | full integration grid across the repository, including dependency scans |
+| Release or hotfix pull request to `master` | full promotion grid, including full AOT, UI and end-to-end tests, measured sizes posted on the pull request |
+| Tag `v*` on `master` | tag check, tree verification, publication with supported, stable optimisations enabled, and GitHub release |
+| Periodic, from `Meta` | source integration grid, ecosystem audit and NuGet release reconciliation |
 
 Nothing costly SHALL be discovered at release time: the pull request to `master`
 has already exercised it.
@@ -22,17 +22,21 @@ has already exercised it.
 
 ### Requirement: One branch, one worktree, never reused
 
-Every repository SHALL carry two long-lived branches. `develop` is where work lands.
-`master` only receives promotions from `develop` and hotfixes, and pre-releases and releases are
-cut from it. Work SHALL happen on a `feature/<kebab-slug>` branch cut from `develop`,
-in a dedicated worktree at `<repo>/.worktrees/<kebab-slug>/`. Every change to either
-long-lived branch SHALL go through a pull request, promotions and submodule bumps
-included. Creating `master` from `develop`, once, when a repository is provisioned is
-the single exception: it creates a branch rather than changing one, before any
-promotion can exist.
+Every repository SHALL carry two long-lived branches. `develop` is where feature
+work lands. Features SHALL branch from `develop` as `feature/<kebab-slug>` and
+merge through squash pull requests. A release SHALL branch from `develop` as
+`release/<version>`; a hotfix SHALL branch from `master` as `hotfix/<slug>`.
+Release and hotfix branches SHALL merge into `master` and `develop` through
+merge-commit pull requests, with a hotfix also merged into any active release
+branch to which it applies. Both long-lived branches SHALL preserve those merges;
+the signed release tag SHALL name the resulting commit on `master`.
+Each working branch uses a dedicated worktree at
+`<repo>/.worktrees/<kebab-slug>/`. Creating `master` from `develop` at bootstrap
+is the single exception to the pull-request requirement.
 
-A branch SHALL NOT be reused once its pull request is merged, and a worktree SHALL
-be removed when its branch is. Reuse is how an agent inherits stale state and
+A feature branch SHALL retire after its pull request merges. Release and hotfix
+branches SHALL retire only after all required merge pull requests complete. No
+retired branch may be reused, and its worktree SHALL be removed. Reuse is how an agent inherits stale state and
 reports success against code that is no longer there.
 
 One agent SHALL own one pull request, with file scopes disjoint from any concurrent
@@ -54,18 +58,15 @@ Both long-lived branches SHALL be protected, wherever the owner's plan allows ru
 request and the status checks, with signed commits and blocked force-push and
 deletion, administrators included — without bypass.
 
-- `develop` SHALL accept squashed pull requests only, with a linear history.
-- `master` SHALL accept pull requests only from this repository's `develop` and from
-  its `hotfix/` branches, which are cut from `master` and merged back into `develop` by
-  their own pull request. No ruleset can restrict a source branch, so a required check, `promotion-source`, SHALL enforce
-  it — run through `pull_request_target`, from the base branch's own copy of the
-  workflow and without checking out the pull request, so that no pull request can
-  rewrite the gate it is judged by.
-- `master` SHALL accept merge commits only, and SHALL NOT require a linear history. A
-  promotion keeps `develop`'s history, so the base of the next promotion advances and
-  its pull request shows only what is new. A squashed promotion would leave the base
-  where it was and replay every earlier commit; a rebased one cannot be signed, since
-  GitHub cannot sign commits it rewrites.
+- Feature pull requests into `develop` SHALL be squashed; release and hotfix
+  pull requests SHALL use merge commits, including their return to `develop`.
+  Neither long-lived branch SHALL require linear history.
+- `master` SHALL accept merge-commit pull requests only from this repository's
+  `release/*` and `hotfix/*` branches. The `promotion-source` check SHALL enforce
+  permitted source branches from the base branch's workflow without checking
+  out the pull request. The merge method SHALL be enforced or verified at the
+  point of integration, including the feature squash and return merges.
+
 - Tags `v*` SHALL be neither updatable nor deletable, by anyone, and SHALL be created
   by repository administrators only. The two are separate rulesets, because a bypass
   applies to a whole ruleset: the administrators' right to create would otherwise be a
@@ -111,8 +112,9 @@ diff defined in `sdk-updates`, not the commit prefix: a mislabelled commit fails
 release check rather than publishing a breaking change as a minor.
 
 1.0.0 SHALL be a deliberate decision, never the consequence of a commit or a diff: an
-ADR of the repository declares its public surface stable, the proposed version cites
-it, and the release check SHALL accept 1.0.0 after a 0.x version when, and only when,
+ADR of the repository declares its public surface stable after the applicable first
+capability extraction and compatibility verification are complete, the proposed
+version cites it, and the release check SHALL accept 1.0.0 after a 0.x version when, and only when,
 that ADR exists — whatever the diff or the commits would otherwise require.
 
 A package with no public API surface — a props/targets package, a template pack —
@@ -153,8 +155,8 @@ commits since it, its height — `1.2.1-alpha.0.3` three commits after `v1.2.0`,
 - **WHEN** `promotion-source` runs
 - **THEN** it fails
 
-#### Scenario: a promotion and a hotfix may reach master
-- **GIVEN** a pull request into `master` whose source is `develop`, or a `hotfix/` branch
+#### Scenario: a release and a hotfix may reach master
+- **GIVEN** a pull request into `master` whose source is a `release/` or `hotfix/` branch
   of this repository
 - **WHEN** `promotion-source` runs
 - **THEN** it passes
@@ -193,8 +195,8 @@ an ADR rather than by adding the file silently.
 A repository administrator SHALL cut a pre-release or a release by pushing a signed,
 annotated tag
 `vMAJOR.MINOR.PATCH`, optionally `-alpha.N`, `-beta.N` or `-rc.N`, on a commit of
-`master`. The push SHALL publish, directly: no bot creates the tag, no release pull
-request precedes it, and no draft awaits a second gesture.
+`master`. The push SHALL publish, directly: no bot creates the tag, the release or hotfix branch has passed its full promotion
+pull request, and no draft awaits a second gesture.
 
 The irreversibility of a push to nuget.org is accepted and bounded instead:
 
@@ -207,22 +209,14 @@ The irreversibility of a push to nuget.org is accepted and bounded instead:
   manifest declares rather than from its file name, checked before the credential is
   requested.
 
-These bounds guard against mistakes, not against a compromised administrator, and
-that residual risk is accepted. A tag push runs the workflow file of the tagged commit,
-so the tag check lives in code the tagged commit could have altered; the `release`
-environment matches the tag's name and the nuget.org policy the workflow's file name,
-and neither establishes that the commit came from `master`. What stands in the way is
-that only administrators create tags — and an administrator can already change the
-environment and the rulesets. Closing it would take a second human approving each
-deployment, which the zero-approval rule excludes, or a deployment protection app,
-whose private key is the long-lived credential this flow forbids.
+The source tag event SHALL start the repository's own trusted-publishing workflow.
+The workflow SHALL validate the signed tag, its ancestry on `master`, and the
+package manifest identifiers and versions before requesting a NuGet credential.
+The OIDC acceptance canary SHALL verify the actual forge and registry policies,
+including how a tag event reaches publication.
 
-The release workflow SHALL declare the tag push as its only trigger. A tag pushed with a
-workflow's own `GITHUB_TOKEN` raises a push event GitHub starts no workflow for, so a
-bot-created tag publishes nothing; the two events `GITHUB_TOKEN` can still raise,
-`workflow_dispatch` and `repository_dispatch`, are not triggers of the release
-workflow, and SHALL NOT become ones. Release notes SHALL be the GitHub
-release's, generated from the pull requests between two tags.
+Release notes SHALL be the GitHub release's, generated from the pull requests
+between two tags.
 
 #### Scenario: a tag on unpromoted work publishes nothing
 - **GIVEN** a signed tag on a commit of `develop` that `master` does not contain
@@ -236,38 +230,44 @@ release's, generated from the pull requests between two tags.
 
 ### Requirement: Publication cascades in topological waves
 
-nuget.org offers no webhook: its catalogue is an append-only, read-only feed
-consumed with a cursor. Between repositories, `repository_dispatch` SHALL be used.
+`Meta` SHALL periodically reconcile NuGet's published package versions with the
+ecosystem dependency graph and the versions declared by each consumer. Once a
+new version is restorable, it SHALL open the necessary bump pull requests in the
+next topological wave. Each consumer SHALL regenerate its own lock files and
+pass its checks before publishing, and only its transitive dependents SHALL
+wait for that publication. Independent branches of the graph can progress.
 
-When its release workflow has published, the publishing repository SHALL notify
-`Meta`. `Meta` SHALL
-poll the flat-container index until the version is restorable, then open bump pull
-requests in the next topological wave — editing `Directory.Packages.props`, running
-`dotnet restore --force-evaluate`, committing the regenerated lock file — and wait
-for green and for publication before starting the next wave.
+Reconciliation SHALL reconstruct progress from NuGet, the dependency graph,
+consumer manifests and pull-request facts. It SHALL correlate work using durable
+pull-request metadata naming the upstream package and version, deduplicate
+repeated observations and existing pull requests, serialize conflicting changes
+to a consumer and never downgrade an already newer dependency. It SHALL recover
+partial failures without reopening completed work or losing pending work; failed
+nodes and their blocked dependents SHALL be reported with the reason. No
+cross-repository dispatch is required.
 
-Fan-out notification SHALL NOT be used: a package two levels down would compile
-against a dependency that still references the previous version.
+#### Scenario: independent dependency branches progress
+- **GIVEN** two new upstream versions, one with an unsuccessful consumer bump
+- **WHEN** reconciliation runs again
+- **THEN** the unsuccessful branch and its downstream dependents remain pending
+- **AND** ready independent branches continue without duplicate pull requests
 
-#### Scenario: a bump wave waits for indexing
-- **GIVEN** `Common` has just published
-- **WHEN** `Meta` receives the dispatch
-- **THEN** it polls `https://api.nuget.org/v3-flatcontainer/<id>/index.json` until
-  the version appears, and only then opens the wave
+### Requirement: Lock files are regenerated by the consumer
 
-### Requirement: Lock files are regenerated by the repository, not by the bot
+The consumer repository SHALL regenerate its lock files with
+`dotnet restore --force-evaluate` whenever an automated or manual dependency
+change requires it. The regenerated lock files belong to the same bump pull
+request. The full locked-mode build SHALL check that they match the manifests.
 
-Renovate does not update `packages.lock.json` when a version is bumped in
-`Directory.Packages.props`; under `RestoreLockedMode` the pull request fails.
+Before enabling automatic writes, a scratch-repository canary SHALL demonstrate
+that the selected automation identity can create and update the bump, the push
+triggers the necessary checks, and protected branches are respected. Trigger
+behaviour SHALL be measured on the actual token type and configuration.
 
-Each repository SHALL carry a `lockfile-sync` workflow, delivered by the template,
-which on any bot-authored pull request runs `dotnet restore --force-evaluate` and
-pushes the regenerated lock file. It SHALL serve both Renovate and the cascade.
-
-#### Scenario: a Renovate pull request converges on its own
-- **GIVEN** Renovate bumps a third-party package under central package management
-- **WHEN** `lockfile-sync` runs on its branch
-- **THEN** the lock file is regenerated and committed, and the build turns green
+#### Scenario: a dependency bump converges on its own
+- **GIVEN** a dependency update pull request in a consumer repository
+- **WHEN** that consumer regenerates its lock files
+- **THEN** the manifests and lock files agree and the locked-mode build passes
 
 ### Requirement: The triage state machine is enforceable
 
@@ -311,8 +311,14 @@ Both artefacts SHALL be signed for ad-hoc distribution, and each `README.md` SHA
 state the store limitation with its date and its cause. The limitation is part of
 what the frozen chain demonstrates: it is named, dated and sourced, not hidden.
 
-Web demonstrations SHALL additionally be published to GitHub Pages, and `Meta`
-SHALL link them from the gallery.
+The WASM demonstrations SHALL additionally be published to GitHub Pages.
+The `Rest` and `Blazor` Server demonstrations SHALL be deployed initially to
+shared server hosting. The deferred `Navigation` Server demonstration SHALL
+use the same hosting when its capability is accepted. Public demonstrations
+SHALL NOT expose or consume owner credentials. Demonstrations requiring real
+services SHALL use credentials supplied by the visitor; fake demonstrations in
+the upper layers SHALL not require a credential. `Meta` SHALL link the deployed
+applications from the gallery.
 
 #### Scenario: neither Xamarin head is offered to a store
 - **GIVEN** the release workflows of the `iOS` and `Android` repositories
@@ -329,30 +335,37 @@ requests a short-lived OIDC token from the forge, nuget.org validates it against
 policy naming the repository and the workflow file, and returns an API key valid for one
 hour.
 
-No **long-lived** credential SHALL exist: no registry key in a repository secret, a
+No long-lived **registry** credential SHALL exist: no registry key in a repository secret, a
 configuration file, a developer machine or a runner image. The short-lived key the
 exchange returns lives in the publishing job's environment for the duration of that job,
 is never written to a file, and is never passed to a step that does not push.
 
-A policy SHALL be registered per repository, permitted to push **new packages as well as
-new versions** — a scope limited to selected existing packages cannot push a new
-identifier, and every identifier in this ecosystem is new.
+Each publishing repository SHALL use its own trusted-publishing OIDC workflow.
+Before a binding publishes, P.1 and P.2 SHALL establish whether redistribution
+of the native SDK in NuGet is licensed and technically feasible. The default
+target is a binding package that excludes the licensed native artifact and
+acquires it separately.
+A registry policy SHALL be registered per publishing repository, scoped to only
+its authorized package identifiers. The acceptance canary SHALL establish that
+the policy configuration supports the planned package topology without broadening
+authorization or introducing a long-lived registry credential. The policy arrangement SHALL be settled from
+observed registry capabilities before claiming support for the entire ecosystem.
 
-A policy's scope SHALL name only the identifiers the repository it names publishes. A
-namespace-wide scope such as `Rinzler78.*` SHALL NOT be used: a policy is a grant to
-whatever workflow matches it, so a namespace-wide scope would let a compromise of any one
-repository publish or replace any package of the ecosystem. Where a single glob cannot
-express a repository's identifiers, that SHALL be one policy per identifier rather than
-one wider glob.
+The ecosystem SHALL use a free GitHub organization and a scoped GitHub App
+operated through the protected `Meta` reconciliation workflow for automated
+dependency propagation. Its permissions SHALL cover only the required
+cross-repository operations. The canary SHALL establish that the real App
+installation, token and protected workflow can open and update the bump pull
+requests and trigger their required checks.
 
 The token SHALL be exchanged immediately before the push. It is valid for one hour, and a
 job that builds first and requests the key at its start would lose it between the pack
 and the push.
 
-The alternative — one account key copied into nineteen repositories — SHALL NOT be used.
-A personal account has no forge-level secret for workflows, so the per-repository work is
-identical either way, and nineteen copies of one credential expiring within a year is
-nineteen places to rotate and one to forget.
+The protected reconciliation workflow SHALL obtain a short-lived GitHub App
+installation token through workload federation, without a permanent private key.
+The canary SHALL verify the required permissions, trust constraints and token
+lifetime.
 
 #### Scenario: no repository holds a publishing credential
 - **GIVEN** any repository of the ecosystem
@@ -360,13 +373,12 @@ nineteen places to rotate and one to forget.
 - **THEN** none of them is a package-registry key
 
 #### Scenario: a compromised repository cannot reach another's packages
-- **GIVEN** a release workflow whose repository has been compromised
-- **WHEN** it requests a key and attempts to push a package another repository owns
-- **THEN** the exchange grants nothing for that identifier, because no policy scopes it
-  to this repository
+- **GIVEN** a repository attempting to publish another repository's package
+- **WHEN** it requests a publishing token and attempts to push that identifier
+- **THEN** the registry refuses the unauthorized package
 
 #### Scenario: a release published from an unregistered repository fails
-- **GIVEN** a repository with no trusted publishing policy
+- **GIVEN** a repository without a trusted publishing policy
 - **WHEN** its release workflow requests a key
 - **THEN** the exchange is refused and nothing is published
 
@@ -391,45 +403,46 @@ A repository is not provisioned when its files are committed: settings that live
 the forge decide whether its own workflows can run. They SHALL be applied when the
 repository is created, by the same automated step that creates it, and SHALL be verified
 by the ecosystem audit — a setting applied by hand once is a setting that differs on the
-nineteenth repository.
+last repository.
 
 At minimum:
 
 - **Default workflow permissions SHALL remain read-only.** A job that needs more declares
   it, per job, in the workflow.
-- **Workflows SHALL NOT create or approve pull requests.** No workflow of the harness
+- **The default repository workflow token SHALL NOT create or approve pull requests.** No workflow of the harness
   opens one since releases became tags, and GitHub exposes creation and approval as
   **one** switch — the repository's `can_approve_pull_request_reviews` workflow
   permission — so the invariant is that field set to `false`, and the audit SHALL check
   that exact field. The switch governs the repository's `GITHUB_TOKEN` only. The
   cascade opens its bump pull requests in other repositories, which no repository's
-  `GITHUB_TOKEN` can reach whatever this switch says; the identity the cascade writes
-  with is decided with the cascade itself, and is not yet specified.
-- Where the owner's plan allows rulesets, environments and Pages (`ecosystem-architecture`
-  states the private-repository case, which the audit reports not applicable), **the
-  `release` environment SHALL admit tags `v*` only.** A trusted publishing policy
-  matches the workflow's file name and the environment, never the ref, and GitHub
-  silently creates an unprotected environment the first time a job names one. Any other
-  deployment policy SHALL be removed, not merely outnumbered.
+  `GITHUB_TOKEN` can reach whatever this switch says; the cascade SHALL write through the scoped GitHub App from the protected
+  Meta workflow, following the acceptance canary.
+- Before the first conforming alpha, the publishing repository SHALL be public
+  and protected. Its `release` environment SHALL admit signed `v*` tags only,
+  enforced together with the release workflow's tag check. The trusted-publishing
+  policy SHALL match the authorized workflow identity established by the OIDC
+  acceptance canary.
 - Under the same condition, **the rulesets of `Blocking checks are automated` SHALL be
   applied** — both
   long-lived branches, the immutable release tags, and their creation by administrators.
-- **Copilot SHALL review every push** to a pull request into either long-lived branch,
-  through the ruleset's `copilot_code_review` rule, so that the review loop of
-  `WORKFLOW.md` never depends on someone remembering to request it.
+- **Copilot SHALL review every push** to a pull request into either long-lived branch
+  where the plan supports the rule. Until a repository is public, unavailable
+  forge review controls SHALL be recorded as not applicable and the local review
+  verdict SHALL cover their intended checks.
 
 The provisioning step is `scripts/_provision-forge.sh`, delivered by the template and
 idempotent.
 
 The audit SHALL report a repository whose forge settings diverge from these, except
-what a private repository's plan cannot carry, in the same
+controls that cannot apply before first conforming alpha and are recorded as
+not applicable with local verification evidence, in the same
 way it reports harness drift: the settings are part of the harness, they simply do not
 live in the tree.
 
 #### Scenario: a freshly created repository can only publish from a release tag
-- **GIVEN** a repository created by the provisioning step
+- **GIVEN** a provisioned publishing repository
 - **WHEN** a job naming the `release` environment runs from `develop`
-- **THEN** the deployment is refused, and the default token stays read-only
+- **THEN** deployment is refused, and the default token stays read-only
 
 #### Scenario: a pull request is reviewed by Copilot on every push
 - **GIVEN** a repository provisioned with the `copilot_code_review` rule

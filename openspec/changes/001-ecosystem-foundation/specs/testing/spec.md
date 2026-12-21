@@ -5,11 +5,11 @@
 ### Requirement: Unit tests run on the build agent, never on a device
 
 Every unit test project SHALL target `net10.0` and use xUnit v3. No
-test project SHALL target a platform moniker, and no unit test SHALL require an
+unit test project SHALL target a platform moniker, and no unit test SHALL require an
 emulator, a simulator or a physical device.
 
 This is enforceable only because of the rule it depends on: an assembly targeting
-`monoandroid12.0`, `xamarinios10`, `net10.0-android` or `net10.0-ios` exposes no
+`monoandroid13.0`, `xamarinios10`, `net10/11.0-android` or `net10/11.0-ios` exposes no
 asset a `net10.0` test project can reference. Platform assemblies SHALL therefore
 contain glue alone — type projection, view wiring, native call — and any logic worth
 a unit test SHALL live in a portable assembly. Code that is hard to test is code in
@@ -76,7 +76,7 @@ artefact, and the canonical user interface suite defined below.
 - **THEN** it does not fail the build for absent unit tests
 - **AND** the API-coverage test and the user interface suite must both be green
 
-### Requirement: Integration tests live in their own project, in the five repositories that reach the network
+### Requirement: Integration tests live in their own project, in the repositories that reach the network
 
 Tests consuming a real HERE credential SHALL live in a separate project,
 `tests/<PackageId>.IntegrationTests`, never alongside the unit tests of the same
@@ -90,25 +90,44 @@ projects make the figure deterministic and make it impossible to fire a network 
 inside the unit pass by accident.
 
 Such tests SHALL exist only in the repositories that genuinely reach the network —
-`Rest`, the three binding repositories, and `Navigation`. The requirement that
-integration tests skip cleanly without a credential is easy to honour in five
-repositories and becomes empty ceremony in the other fourteen, which have nothing to
-call. A mechanism present everywhere and useful nowhere stops being verified.
-
-That the fourteen others have no network test is itself a property: it holds only if
-the portable layer is genuinely isolated from the network, which the executable
-Clean Architecture check already asserts.
+`Rest` and the three binding repositories initially, with `Navigation` added
+only after the P.3 spike. Integration tests skip cleanly without a credential.
+Native integration tests MAY use a platform-targeted test host to exercise native
+SDK behavior. Wrapper-level native lifecycle and link evidence MAY run using the
+platform host without moving credentialed network suites out of the binding
+repositories; the portable unit test rule still applies. The other repositories
+SHALL use isolated, deterministic tests and fake data.
+The shared presentation engine SHALL exercise immutable state and intent
+transitions using the same fixtures across its adapters.
 
 #### Scenario: coverage does not depend on the environment
 - **GIVEN** the same commit built with and without HERE credentials configured
 - **WHEN** the diff coverage gate runs on the unit pass
 - **THEN** it reports the same figure in both cases
 
-#### Scenario: a network test proposed outside the five is refused
+#### Scenario: a network test proposed outside the network-facing repositories is refused
 - **GIVEN** a proposal adding an integration test to `Here.Sdk.Presentation`
 - **WHEN** it is reviewed
 - **THEN** it is refused, because a presentation package that reaches the network
   violates the architecture check before it violates this requirement
+
+### Requirement: Shared contract suites verify provider interchangeability
+
+Every implementing provider SHALL execute the applicable common deterministic
+contract tests with isolated dependencies and shared fixtures. Providers SHALL
+also execute their specific tests. Optional capabilities SHALL be tested only
+where implemented and their absence verified in other provider compositions.
+Real native lifecycle and rendering behavior SHALL be checked through the
+applicable platform and integration evidence. Tests SHALL cover independent service
+and renderer composition, typed expected failures, synchronization in both
+directions, disabling, reactivation from the last manipulated map, feedback-loop
+prevention and detachment.
+
+#### Scenario: each provider honors the same contract
+- **GIVEN** two providers implementing the same routing or rendering capability
+- **WHEN** their shared conformance fixtures execute
+- **THEN** equivalent inputs produce the required contract behavior
+- **AND** provider-specific tests independently exercise their unique behavior
 
 ### Requirement: One parameterised user interface suite, executed once per head
 
@@ -124,14 +143,16 @@ Windows heads SHALL be driven by FlaUI directly against UI Automation, because
 Appium's Windows driver delegates to Microsoft's WinAppDriver, whose last release is
 `v1.2.99` of 1 July 2021.
 
-The canonical scenario SHALL be written **once**, against a driver abstraction, with
-one adapter per driver. This is the same shape as the presentation layer: interfaces
+The canonical journey SHALL be written **once**, against a driver abstraction, with
+one adapter per driver. Each matrix row SHALL declare the supported steps and the
+suite SHALL check those steps. The full journey SHALL run only against heads that
+support all initial steps. This is the same shape as the presentation layer: interfaces
 diverge because the platform imposes it, implementations converge because the
 behaviour is one. A second copy of the scenario for Windows would reintroduce
 exactly the drift this requirement exists to prevent.
 
-The reason is not economy. Every application already replays one canonical scenario,
-so the test is the same test by construction; writing it eighteen times would allow
+The reason is not economy. Every application demonstrates its supported steps of one canonical journey,
+so the shared test asserts the same behaviour for each supported step; writing it eighteen times would allow
 eighteen heads to drift into eighteen slightly different scenarios while every suite
 stayed green. One suite turns "the same journey everywhere" into an executable proof.
 
@@ -163,8 +184,9 @@ Every one of these stacks SHALL be driven from xUnit v3, the ecosystem's single 
 framework. The Appium client is framework-agnostic, so no medium justifies a second
 one.
 
-The navigation engine SHALL be verified by replaying recorded GPS traces as pure
-unit tests, on the agent, with no device.
+If P.3 approves simulated guidance, the portable navigation engine SHALL be
+verified by replaying recorded or synthetic position traces as pure unit tests
+on the agent, with no device or native HERE positioning.
 
 #### Scenario: the desktop shells are smoke-tested, not re-tested
 - **GIVEN** a WPF host whose only content is a `BlazorWebView`
