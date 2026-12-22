@@ -246,7 +246,7 @@ First partial evidence (2026-12-21): [feasibility report and synthetic canaries]
 - [ ] P.3 Independent guidance spike, not a prerequisite of initial routing. Confirm from HERE terms and documentation that the Base Plan/free quota permits the intended simulated-GPS guidance, route and reroute use. Prove a minimal C# prototype using simulated recorded positions, instructions and local progression without Navigate edition, offline maps, HERE Positioning or a paid SDK. Record usage and quota, accuracy limits, licensing evidence and a go/no-go ADR.
       Done when: permission and the simulated-GPS behavior are evidenced; only a positive decision opens the deferred `Abstractions.Navigation` and `Navigation` implementation. A negative decision leaves initial routing complete at eighteen repositories, twenty-six packages and twenty-nine demonstrations.
 
-- [ ] P.4 Modern and frozen toolchain canary. Validate the .NET 10/11 library matrix and .NET 11 modern application builds on the actual available platform workloads before selecting their targets. Keep the modern application target at .NET 10 if that platform's .NET 11 canary fails, record the reason, and retry independently. Freeze Xamarin.Android 13.2.2 at compile API 33 (target API 34 only if supported), the final Xamarin.iOS release compatible with pinned Xcode 15, and Xamarin.Forms 5.0.0.2612; pin separate modern and legacy Explore SDK artefacts through P.1/P.2.
+- [ ] P.4 Modern and frozen toolchain canary. Validate the .NET 10/11 library matrix and .NET 11 modern application builds on the actual available platform workloads before selecting their targets. Use the 1.10l provisioning contract to eliminate missing installable tools as a cause of failure. Keep the modern application target at .NET 10 on a platform only if the provisioned .NET 11 canary still fails or its host is incompatible; record the reason and retry independently. Freeze Xamarin.Android 13.2.2 at compile API 33 (target API 34 only if supported), the final Xamarin.iOS release compatible with pinned Xcode 15, and Xamarin.Forms 5.0.0.2612; pin separate modern and legacy Explore SDK artefacts through P.1/P.2.
       Done when: each host/toolchain and compatible artefact is evidenced, an unsupported optimisation is not required, and the supported target canary builds and launches. Individual modern or frozen platform failures block only that target.
 
 ## Planning and organisation migration
@@ -337,10 +337,19 @@ P.1, P.2, P.3 and P.4 can begin independently of Toolkit completion. Complete th
       `Here.Sdk.Build` validates against its vocabulary.
       Done when: a regenerated project carries the layer it was given
 
-- [ ] 1.10l `Rinzler78.Templates` — `setup-env` verifies Xcode and fails with
-      instructions, as `toolchain` requires.
-      Done when: on a machine without the pinned Xcode the script fails and names the
-      fix, and `--check` stays non-mutating
+- [ ] 1.10l `Rinzler78.Templates` — implement idempotent `setup-env` provisioning
+      from pinned manifests for the selected repository and host/target profile:
+      SDKs, workloads, tools, Android/JDK, Xcode, required platform components and
+      simulator runtimes. Automatically acquire, install and initialize the
+      pinned Xcode (27.2 or workload-compatible successor for .NET 11 Apple,
+      15.4 for the frozen runner) on compatible authorized hosts and select via
+      `DEVELOPER_DIR`. Diagnose external host, authentication, licence or
+      privilege prerequisites and keep `--check` non-mutating.
+      Done when: a generated repository on a compatible incomplete host installs
+      missing components, its build/run/test canaries pass, a repeat invocation is
+      idempotent, and a missing component or unsupported host is accurately
+      reported by the non-mutating check. Exercise both Apple profiles on their
+      appropriate hosts and the applicable Windows/Android/portable profiles.
 
 - [ ] 1.10n `Rinzler78.Templates` — harness CI support for macOS and Windows jobs: the
       fork-exclusion condition, and the disjoint matrix routing the Xamarin heads to the

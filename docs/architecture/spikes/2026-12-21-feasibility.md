@@ -158,9 +158,7 @@ The stable Android workload defaults to API 37; the host has SDK platforms
 30, 33, 34, 35 and 36, and JDK 22, 17, 11 and 8. Provision API 37 and a
 supported JDK 21 or 25 before testing the Android app.
 [Android release notes](https://github.com/dotnet/android/releases).
-Use the .NET 10 fallback on the current Apple host until a compatible execution
-host is available; .NET 11 remains the desired target and the modern portable
-library target. The host has Xamarin.Android 13.2.2.0, Xamarin.iOS 16.4.0.23,
+Use the .NET 10 fallback on the current incompatible Apple host until a compatible execution host is available. The next implementation of `setup-env` (1.10l) must automatically provision API 37, a supported JDK, SDKs/workloads and the pinned Xcode version on compatible hosts. Missing installable components alone do not justify fallback. .NET 11 remains the desired target and the modern portable library target. The host has Xamarin.Android 13.2.2.0, Xamarin.iOS 16.4.0.23,
 Mono MSBuild 16.10.1 and Xcode 15.4 alongside Xcode 26.3. The Xamarin.iOS
 synthetic link evidence is recorded under P.2. Windows, actual MAUI applications,
 simulator/device launch and compatibility with separately pinned HERE releases
