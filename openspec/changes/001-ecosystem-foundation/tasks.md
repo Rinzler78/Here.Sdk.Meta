@@ -337,6 +337,18 @@ P.1, P.2, P.3 and P.4 can begin independently of Toolkit completion. Complete th
       `Here.Sdk.Build` validates against its vocabulary.
       Done when: a regenerated project carries the layer it was given
 
+- [ ] 1.10p `Rinzler78.Templates` and `Meta` — conform the repository-local
+      Bash tooling facade in Toolkit, generated repositories and Meta to the
+      uniform verb contract. Each script exports callable functions and guards
+      its standalone entry point; internal calls source scripts and invoke
+      functions in the same shell, with no cascading or recursive processes.
+      Local use and CI call the same entry points.
+      Done when: each generated template and Meta expose the required verbs;
+      direct execution preserves arguments and exit status; source-only invocation
+      has no operational side effect; a composite restore/build/package canary
+      executes each dependency once in the same shell and propagates a seeded
+      failure. Verify applicable commands on supported hosts.
+
 - [ ] 1.10l `Rinzler78.Templates` — implement idempotent `setup-env` provisioning
       from pinned manifests for the selected repository and host/target profile:
       SDKs, workloads, tools, Android/JDK, Xcode, required platform components and

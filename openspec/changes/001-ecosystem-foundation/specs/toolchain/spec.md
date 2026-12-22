@@ -44,10 +44,12 @@ detection, never by disabling it.
 
 ### Requirement: Uniform script facade, one verb per action
 
-Each repository SHALL expose the same thin `bash` scripts, at the same location,
-with exit code 0 or non-zero and no interactive prompt: `setup-env`, `restore`,
-`build`, `test`, `coverage`, `watch`, `run`, `deploy`, `package`, `publish`, `docs`,
-`lint`, `format`, `checks`, `e2e`, `bench`, `clean`.
+Every repository, including Meta and Toolkit, SHALL expose the same thin Bash
+entry points at `scripts/<verb>.sh`: `setup-env`, `restore`, `build`, `test`,
+`coverage`, `watch`, `run`, `deploy`, `package`, `publish`, `docs`, `lint`,
+`format`, `checks`, `e2e`, `bench`, `clean`. Each runs independently with
+documented arguments, exit status and no interactive prompt. Inapplicable
+operations SHALL report that explicitly. Local use and CI call the same entry points.
 
 Behind the facade, plain `dotnet` SHALL be used. Build semantics — target
 frameworks, analyzers, deterministic build, SourceLink, thresholds, packaging
@@ -68,6 +70,27 @@ NUKE SHALL appear only in `Meta`, the sole place where orchestration is real.
 - **GIVEN** a rule violated by the code
 - **WHEN** the developer builds in the IDE
 - **THEN** the same error appears as in CI, because both read the same targets
+
+### Requirement: Bash tooling composes sourced functions
+
+Scripts SHALL define uniquely named functions and guard standalone entry points.
+Internal dependencies SHALL use `source` and function calls in the same shell.
+Sourcing SHALL NOT execute the verb, change the caller's working directory or
+shell options, or terminate the caller. Functions SHALL propagate exit status.
+Cascading or recursive script processes are prohibited; external tools remain
+callable as commands.
+
+#### Scenario: a package operation composes build and restore
+- **GIVEN** scripts providing standalone restore, build and package operations
+- **WHEN** package needs build and build needs restore
+- **THEN** it sources the dependencies and calls their functions in the same shell
+- **AND** each dependency executes once, failures propagate and no child Bash script is launched
+
+#### Scenario: sourcing a command leaves the caller in control
+- **GIVEN** an existing shell
+- **WHEN** it sources any tooling script
+- **THEN** the functions become available without running the standalone entry point
+- **AND** the guard (e.g. `if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then build_main "$@"; fi`) preserves arguments and exit status on direct invocation
 
 ### Requirement: `setup-env` converges the machine to a declared toolchain
 
