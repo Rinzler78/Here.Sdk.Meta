@@ -44,10 +44,12 @@ detection, never by disabling it.
 
 ### Requirement: Uniform script facade, one verb per action
 
-Each repository SHALL expose the same thin `bash` scripts, at the same location,
-with exit code 0 or non-zero and no interactive prompt: `setup-env`, `restore`,
-`build`, `test`, `coverage`, `watch`, `run`, `deploy`, `package`, `publish`, `docs`,
-`lint`, `format`, `checks`, `e2e`, `bench`, `clean`.
+Every repository, including Meta and Toolkit, SHALL expose the same thin Bash
+entry points at `scripts/<verb>.sh`: `setup-env`, `restore`, `build`, `test`,
+`coverage`, `watch`, `run`, `deploy`, `package`, `publish`, `docs`, `lint`,
+`format`, `checks`, `e2e`, `bench`, `clean`. Each runs independently with
+documented arguments, exit status and no interactive prompt. Inapplicable
+operations SHALL report that explicitly. Local use and CI call the same entry points.
 
 Behind the facade, plain `dotnet` SHALL be used. Build semantics — target
 frameworks, analyzers, deterministic build, SourceLink, thresholds, packaging
@@ -69,22 +71,77 @@ NUKE SHALL appear only in `Meta`, the sole place where orchestration is real.
 - **WHEN** the developer builds in the IDE
 - **THEN** the same error appears as in CI, because both read the same targets
 
+### Requirement: Bash tooling composes sourced functions
+
+Scripts SHALL define uniquely named functions and guard standalone entry points.
+Internal dependencies SHALL use `source` and function calls in the same shell.
+Sourcing SHALL NOT execute the verb, change the caller's working directory or
+shell options, or terminate the caller. Functions SHALL propagate exit status.
+Cascading or recursive script processes are prohibited; external tools remain
+callable as commands.
+
+#### Scenario: a package operation composes build and restore
+- **GIVEN** scripts providing standalone restore, build and package operations
+- **WHEN** package needs build and build needs restore
+- **THEN** it sources the dependencies and calls their functions in the same shell
+- **AND** each dependency executes once, failures propagate and no child Bash script is launched
+
+#### Scenario: sourcing a command leaves the caller in control
+- **GIVEN** an existing shell
+- **WHEN** it sources any tooling script
+- **THEN** the functions become available without running the standalone entry point
+- **AND** the guard (e.g. `if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then build_main "$@"; fi`) preserves arguments and exit status on direct invocation
+
 ### Requirement: `setup-env` converges the machine to a declared toolchain
 
-Each tool SHALL be declared in its native manifest — `global.json` for the SDK and
-the workload set, `.config/dotnet-tools.json` for .NET tools, `mise.toml` for the
-JDK, Node and the Android SDK — and `setup-env` SHALL orchestrate them.
-
-Activation SHALL be **per directory** through `mise`: nothing global is overwritten,
-and two repositories requiring two JDKs coexist. Xcode is the exception: it cannot
-be installed by a script, and `setup-env` SHALL verify it and fail with instructions.
+`setup-env` SHALL install, configure and verify the components declared for the
+repository and host/target profile, so that build, run, test, packaging and other
+applicable scripts can execute. It SHALL provision missing tools and be idempotent.
+Use native manifests: `global.json` for .NET SDK and workloads,
+`.config/dotnet-tools.json` for .NET tools, `mise.toml` for JDK, Node and Android SDK,
+and a pinned manifest entry for Xcode. Activation SHALL be per directory through
+the toolchain configuration; global defaults SHALL remain unchanged.
 
 `setup-env --check` SHALL be non-mutating and SHALL be a CI gate.
+
+#### Scenario: a compatible fresh environment is provisioned
+- **GIVEN** a supported host missing declared SDKs, workloads, build and test tools, Android platforms or necessary simulator runtimes
+- **WHEN** `bash scripts/setup-env.sh` runs with authorized access
+- **THEN** it installs the applicable pinned components and configures the environment
+- **AND** the applicable build, run and test canaries succeed
+- **AND** a second invocation makes no unnecessary installation or configuration change
+
+#### Scenario: readiness check on an incomplete host
+- **GIVEN** a required component is missing
+- **WHEN** `setup-env --check` runs
+- **THEN** it reports the missing version and returns nonzero without installing anything
 
 #### Scenario: two repositories, two JDKs
 - **GIVEN** two repositories declaring different JDK versions
 - **WHEN** the developer moves between their directories
 - **THEN** each shell resolves its own JDK, and neither machine-wide default changes
+
+### Requirement: Xcode is provisioned automatically for compatible Apple hosts
+
+`setup-env` SHALL install the pinned Xcode version required by the selected Apple
+workload using an authorized Apple download mechanism or verified archive,
+initialize required components and simulator runtimes, and select it through
+`DEVELOPER_DIR`. Existing compatible versions are reused. Preserve the isolated
+legacy runner and its Xcode 15.4 pin. A stable .NET 11 Apple profile initially
+requires Xcode 27.2 or the exact compatible later version pinned with its workload.
+
+#### Scenario: Xcode is absent on a compatible machine
+- **GIVEN** a compatible macOS host with the required authorization and no pinned Xcode
+- **WHEN** `setup-env` provisions the .NET 11 Apple profile
+- **THEN** it automatically acquires, installs and initializes the workload-compatible Xcode and required components
+- **AND** `xcodebuild -version` under the profile reports the pinned version and build/run/test use it
+
+#### Scenario: provisioning has an external prerequisite
+- **GIVEN** macOS or hardware is incompatible, Apple authentication or licence acceptance is required, or installation privileges are absent
+- **WHEN** the provisioning script runs
+- **THEN** it identifies the precise blocking prerequisite and returns nonzero
+- **AND** after authorization or provisioning of a compatible host, rerunning resumes the automated installation
+- **AND** a missing installable tool alone does not trigger a .NET version fallback
 
 ### Requirement: Release enables every optimisation the project supports
 
